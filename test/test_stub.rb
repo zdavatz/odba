@@ -119,6 +119,41 @@ module ODBA
       }
     end
 
+    # concat takes any number of arrays. 1.2.3 redefined it with one
+    # argument; mechanize 2.14.3 calls @fields.concat(a, b, c).
+    def test_array_concat_takes_several_arguments
+      a = [1]
+      a.concat([2], [3, 4], [])
+      assert_equal([1, 2, 3, 4], a)
+      a.concat
+      assert_equal([1, 2, 3, 4], a)
+    end
+
+    def test_array_concat_resolves_every_stub
+      @cache.should_receive(:fetch).with(9, FlexMock.any).and_return([:resolved])
+      a = [:x]
+      a.concat([:y], Stub.new(9, [], []))
+      assert_equal([:x, :y, :resolved], a)
+    end
+
+    # merge and merge! take several hashes and a block. 1.2.3 dropped the
+    # block without a word.
+    def test_hash_merge_passes_the_block_on
+      assert_equal({a: 1, b: 12}, {a: 1, b: 2}.merge({b: 10}) { |_k, a, b| a + b })
+      assert_equal({a: 1, b: 2, c: 3}, {a: 1}.merge({b: 2}, {c: 3}))
+    end
+
+    def test_hash_merge_bang_passes_the_block_on
+      h = {a: 1}
+      h.merge!({a: 5}, {b: 3}) { |_k, old, new| [old, new].max }
+      assert_equal({a: 5, b: 3}, h)
+    end
+
+    def test_hash_merge_resolves_a_stub
+      @cache.should_receive(:fetch).with(9, FlexMock.any).and_return({b: 2})
+      assert_equal({a: 1, b: 2}, {a: 1}.merge(Stub.new(9, [], {})))
+    end
+
     def test_hash__fetch
       stub = Stub.new(9, [], {})
       @cache.should_receive(:include?).with(9).and_return(false)

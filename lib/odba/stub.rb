@@ -173,17 +173,23 @@ class Array # :nodoc: all
   def |(other)
     _odba_union(other.odba_instance)
   end
-  # Workaround to avoid the following problem
-  # Formatter SimpleCov::Formatter::HTMLFormatter failed with ArgumentError: wrong number of arguments (given 2, expected 1
-  more_methods = ["replace", "include?"]
-  more_methods << "concat" unless defined?(SimpleCov)
-  more_methods.each do |method|
+  ["replace", "include?"].each do |method|
     eval %(
       alias :_odba_#{method} :#{method}
       def #{method}(stub)
           self._odba_#{method}(stub.odba_instance)
       end
     )
+  end
+  # concat takes any number of arrays (Ruby >= 2.4). Until 1.2.3 it was
+  # redefined with exactly one argument, which broke every caller that
+  # passes several: SimpleCov's HTML formatter ("given 2, expected 1"),
+  # worked around by leaving concat alone under SimpleCov, and
+  # mechanize 2.14.3's Form#parse, @fields.concat(textareas, selects,
+  # keygens), which stopped oddb.org's daily import ("given 3, expected 1").
+  alias_method :_odba_concat, :concat
+  def concat(*others)
+    _odba_concat(*others.map { |other| other.odba_instance })
   end
 end
 
@@ -192,12 +198,20 @@ class Hash # :nodoc: all
   def ==(other)
     _odba_equal?(other.odba_instance)
   end
-  ["merge", "merge!", "replace"].each { |method|
-    eval %(
-      alias :_odba_#{method} :#{method}
-      def #{method}(stub)
-          self._odba_#{method}(stub.odba_instance)
-      end
-    )
-  }
+  alias_method :_odba_replace, :replace
+  def replace(stub)
+    _odba_replace(stub.odba_instance)
+  end
+  # merge and merge! take any number of hashes (Ruby >= 2.6) and a block
+  # that resolves conflicting keys. Until 1.2.3 both were redefined with one
+  # argument and no block, so a block was silently ignored:
+  # {a: 1, b: 2}.merge({b: 10}) { |_k, a, b| a + b } gave b: 10, not 12.
+  alias_method :_odba_merge, :merge
+  def merge(*others, &block)
+    _odba_merge(*others.map { |other| other.odba_instance }, &block)
+  end
+  alias_method :_odba_merge!, :merge!
+  def merge!(*others, &block)
+    _odba_merge!(*others.map { |other| other.odba_instance }, &block)
+  end
 end

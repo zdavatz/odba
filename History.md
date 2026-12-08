@@ -1,3 +1,28 @@
+## 1.2.4 / 08.12.2026
+
+`stub.rb` redefines a few core methods so that a stub passed as an argument
+is resolved first. Three of them were redefined with exactly one argument,
+although Ruby gives them more:
+
+* `Array#concat` takes any number of arrays (Ruby >= 2.4). mechanize 2.14.3
+  parses a form with `@fields.concat(textareas, selects, keygens)`, and on
+  oddb.org that stopped the daily Fach-/Patientinfo import with `wrong number
+  of arguments (given 3, expected 1)` on the first run after the update.
+  The same mistake had been met before with SimpleCov ("given 2, expected
+  1") and worked around by leaving `concat` alone whenever SimpleCov was
+  loaded - which is always, in this gem's own tests, so the suite never saw
+  the override at all.
+* `Hash#merge` and `#merge!` take any number of hashes (Ruby >= 2.6) and a
+  block that resolves conflicting keys. The override passed no block on, so
+  the block was dropped without a word: `{a: 1, b: 2}.merge({b: 10}) { |_k,
+  a, b| a + b }` returned `b: 10` instead of `12`.
+
+All three now take `*args`, resolve each through `odba_instance`, and pass
+the block on; the SimpleCov exception is gone, so the tests exercise the
+override. `replace` and `include?` keep their single argument. Five new tests
+in `test/test_stub.rb`; against 1.2.3 the `merge` ones fail with exactly
+the symptoms above.
+
 ## 1.2.3 / 01.09.2026
 
 1.2.2 narrowed the rescue around the peer notification in `Cache#next_id` too
